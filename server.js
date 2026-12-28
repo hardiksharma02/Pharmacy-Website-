@@ -3,10 +3,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
 import multer from 'multer';
 import QRCode from 'qrcode';
-import { checkPassword, createUser, firstOperator, login, logout, setPassword, userForToken } from './lib/auth.js';
+import { checkPassword, claimOperator, createUser, firstOperator, hasOperator, login, logout, setPassword, userForToken } from './lib/auth.js';
 import {
   accountPage, billingPage, demoPage, detailsPage, layout, loginPage, medicineForm, medicinesPage, operatorHome, ORDER_STATUS, orderPage, ordersPage,
-  pharmacyHome, plansPage, registerPage, reviewPage, staffPage, stockPage, THEMES, uploadPage, websitePage,
+  pharmacyHome, plansPage, registerPage, reviewPage, setupPage, staffPage, stockPage, THEMES, uploadPage, websitePage,
 } from './lib/portal-views.js';
 import { isDate, PERIODS, today } from './lib/billing.js';
 import { CATEGORIES, guess, matches, productKey, RULES } from './lib/catalogue.js';
@@ -38,7 +38,7 @@ function imageType(b) {
   throw new UserError('The photo must be a JPG or PNG file.');
 }
 
-export function createApp({ db, baseUrl, trustProxy = false, signup = true, serverIp = '', fetcher = fetch, demo = false }) {
+export function createApp({ db, baseUrl, trustProxy = false, signup = true, serverIp = '', fetcher = fetch, demo = false, setup = false }) {
   const app = express();
   const store = makeStore(db);
   const secure = baseUrl.startsWith('https:');
@@ -92,7 +92,7 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
     if (!p) return next();
     if (req.path === '/domain-check') return res.type('text').send(marker(p));
     if (host.startsWith('www.')) return res.redirect(301, `https://${p.domain}${req.url}`);
-    if (/^\/(portal|login|register)(\/|$)/.test(req.path)) return res.redirect(new URL('/login', baseUrl).href);
+    if (/^\/(portal|login|register|setup)(\/|$)/.test(req.path)) return res.redirect(new URL('/login', baseUrl).href);
     if (/^\/api\//.test(req.path)) return res.status(404).json({ error: 'Use the main address for the API' });
     req.ownDomain = true;
     // Express matches decoded paths, so any /p/ address would reach another shop unless it is put under this one.
@@ -234,7 +234,22 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
     app.get('/', async (req, res) => send(res, demoPage(DEMO_LOGINS, DEMO_PASSWORD)));
   }
   app.get('/', async (req, res) => res.redirect('/portal'));
-  app.get('/login', async (req, res) => send(res, demo ? demoPage(DEMO_LOGINS, DEMO_PASSWORD) : loginPage('', signup)));
+  // ---- Creates the admin login once. Only for a site that strangers cannot open yet, because the first visitor gets it ----
+  const canSetUp = async () => setup && !demo && !(await hasOperator(db));
+  app.get('/setup', async (req, res) => (await canSetUp() ? send(res, setupPage()) : res.redirect('/login')));
+  app.post('/setup', form, async (req, res) => {
+    if (!await canSetUp()) return res.redirect('/login');
+    const v = { name: text(req.body?.name, 100), email: text(req.body?.email) };
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    try { await friendly(() => claimOperator(db, { ...v, password })); } catch (e) {
+      if (!(e instanceof UserError)) throw e;
+      res.status(400);
+      return send(res, setupPage({ error: e.message, v }));
+    }
+    const session = await login(db, v.email, password);
+    res.cookie(COOKIE, session.token, { ...cookie, maxAge: session.maxAge }).redirect('/portal');
+  });
+  app.get('/login', async (req, res) => (await canSetUp()) ? res.redirect('/setup') : send(res, demo ? demoPage(DEMO_LOGINS, DEMO_PASSWORD) : loginPage('', signup)));
   app.post('/login', form, async (req, res) => {
     if (!logins.ok(req.ip)) { res.status(429); return send(res, loginPage('Too many attempts. Try again in 15 minutes.')); }
     const session = await login(db, text(req.body?.email), typeof req.body?.password === 'string' ? req.body.password.slice(0, 200) : '');
@@ -602,7 +617,7 @@ async function prepare(db, env) {
 function vercelSite(env) {
   let inner;
   const make = async () => createApp({
-    db: await prepare(await openServerDb(env.DATABASE_URL), env), baseUrl: env.BASE_URL || `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`, trustProxy: 1, signup: env.SIGNUP !== 'off',
+    db: await prepare(await openServerDb(env.DATABASE_URL), env), baseUrl: env.BASE_URL || `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`, trustProxy: 1, signup: env.SIGNUP !== 'off', setup: env.FIRST_SETUP === 'on',
   });
   const app = express();
   app.disable('x-powered-by');
