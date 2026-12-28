@@ -14,6 +14,7 @@ import { checkDomain, cleanDomain, hostOf } from './lib/domains.js';
 import { openAmplifyDb, openDb, openServerDb } from './lib/db.js';
 import { DEMO_LOGINS, DEMO_PASSWORD, demoToken, publicDemoDb, sampleShop } from './lib/demo.js';
 import { html } from './lib/html.js';
+import { langFrom, langParams } from './lib/lang.js';
 import { poster, publicPage } from './lib/public-views.js';
 import { shopHome, shopList, shopMedicine, shopOrder, shopTrack } from './lib/shop-views.js';
 import { decode, FIELDS, rupees, toCsv } from './lib/stock.js';
@@ -152,7 +153,7 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
   });
 
   // ---- Public pages ----
-  const langOf = (req) => (req.query.lang === 'hi' ? 'hi' : 'en');
+  const langOf = (req) => langFrom(req.query.lang);
   /** Shop pages exist only for pharmacies that switched the full website on. */
   const shop = (path, render) => app.get(`/p/:slug${path}`, async (req, res, next) => {
     const p = await publicPharmacyFor(req);
@@ -307,7 +308,7 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
     const customer = demo ? { name: 'Demo customer', phone: '0000000000', address: '', note: '' }
       : { name, phone, address: p.delivery ? text(req.body.address) : '', note: text(req.body.note, 500) };
     await store.addOrder(p.id, { token, ...customer, lines });
-    res.redirect(303, `${p.base}/order/${token}?${new URLSearchParams({ placed: '1', ...(req.body.lang === 'hi' && { lang: 'hi' }) })}`);
+    res.redirect(303, `${p.base}/order/${token}?${new URLSearchParams({ placed: '1', ...langParams(langFrom(req.body.lang)) })}`);
   });
 
   // ---- Portal ----

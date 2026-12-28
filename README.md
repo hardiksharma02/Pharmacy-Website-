@@ -2,7 +2,7 @@
 
 One system for any number of pharmacies, retail or hospital. Each pharmacy gets:
 
-- **A public website:** home page, categories, medicine search, medicine pages, order requests and order tracking, in English and Hindi, plus the licence, pharmacist and stock disclosure page at `/p/name/stock`.
+- **A public website:** home page, categories, medicine search, medicine pages, order requests and order tracking, in English, Hindi and Marathi, plus the licence, pharmacist and stock disclosure page at `/p/name/stock`.
 - **A staff portal:** orders, medicines and prices, stock file upload, website settings, licence details and logins.
 
 You, the operator, see every pharmacy and approve new ones. The data is in PostgreSQL, and there is a JSON API. No payment is taken on the website.

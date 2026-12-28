@@ -38,7 +38,7 @@ dl { margin:0; } dl div { margin-bottom:12px; } dt { font-size:.875rem; color:va
 
 /* ---- Licence and stock page ---- */
 .shop { background:var(--brand); color:#fff; padding:28px 0; } .shop .wrap { position:relative; } .shop h1 { font-size:2rem; margin:0 90px 4px 0; } .shop p { margin:0; }
-.lang { position:absolute; right:20px; top:-8px; color:#fff; padding:8px 0; } .back { color:#fff; display:inline-block; margin-bottom:8px; }
+.langs { display:inline-flex; gap:16px; } .shop .langs { position:absolute; right:20px; top:-8px; } .shop .langs a { color:#fff; padding:8px 0; } .back { color:#fff; display:inline-block; margin-bottom:8px; }
 .facts { display:grid; grid-template-columns:3fr 2fr; gap:28px; margin:0 0 24px; } .facts>dl { display:grid; grid-template-columns:1fr 1fr; gap:4px 24px; align-content:start; } .facts dl div { margin-bottom:10px; } .person { display:flex; gap:16px; align-items:flex-start; } .person img { flex:none; object-fit:cover; border-radius:8px; background:#dfe6e3; }
 .updated.late { background:var(--warn); color:var(--warn-ink); border-radius:8px; padding:12px 16px; }
 
