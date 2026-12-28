@@ -1,0 +1,39 @@
+Demo Hospital Pharmacy
+Closing stock report
+
+Item Name,Salt,Company,Packing,Closing Stock,P.Rate,S.Rate,M.R.P.
+Demo Paracetamol 500 mg,Paracetamol 500 mg,Demo Pharma A,10 tablets,30,9.50,99.00,12.88
+Demo Paracetamol 1 g/100 ml,Paracetamol infusion 1 g/100 ml,Demo Pharma B,1 bottle,13,210.00,237.47,269.12
+Demo Amoxicillin 625 mg,Amoxicillin + clavulanic acid 625 mg,,10 tablets,73,168.00,249.83,257.07
+Demo Azithromycin 500 mg,Azithromycin 500 mg,Demo Pharma A,3 tablets,117,62.00,75.21,83.50
+Demo Ceftriaxone 1 g,Ceftriaxone injection 1 g,Demo Pharma B,1 vial,-3,54.00,65.96,71.55
+Demo Pantoprazole 40 mg,Pantoprazole 40 mg,Demo Pharma A,15 tablets,69,112.00,148.94,151.35
+Demo Pantoprazole 40 mg,Pantoprazole injection 40 mg,Demo Pharma B,1 vial,0,46.00,65.45,71.10
+Demo Ondansetron 4 mg,Ondansetron 4 mg,Demo Pharma C,10 tablets,43,41.00,50.40,53.80
+Demo Ondansetron 2 mg/ml,Ondansetron injection 2 mg/ml,Demo Pharma A,1 ampoule,71,12.40,14.21,15.53
+Demo Metformin 500 mg,Metformin 500 mg,Demo Pharma B,15 tablets,32,24.00,31.87,33.48
+Demo Glimepiride 2 mg,Glimepiride 2 mg,Demo Pharma C,15 tablets,349,74.00,88.62,96.68
+Demo Insulin 100 IU/ml,Insulin glargine 100 IU/ml,Demo Pharma A,1 cartridge,4,520.00,628.91,658.43
+Demo Amlodipine 5 mg,Amlodipine 5 mg,Demo Pharma B,15 tablets,344,32.00,42.94,47.85
+Demo Telmisartan 40 mg,Telmisartan 40 mg,Demo Pharma C,15 tablets,0,86.00,108.46,119.93
+Demo Atorvastatin 10 mg,Atorvastatin 10 mg,Demo Pharma A,15 tablets,332,79.00,98.17,106.39
+Demo Aspirin 75 mg,Aspirin 75 mg,Demo Pharma B,14 tablets,110,4.40,5.86,6.48
+Demo Clopidogrel 75 mg,Clopidogrel 75 mg,Demo Pharma C,15 tablets,4,92.00,137.06,142.03
+Demo Enoxaparin 40 mg/0.4 ml,Enoxaparin injection 40 mg/0.4 ml,Demo Pharma A,1 syringe,36,390.00,465.20,504.17
+Demo Furosemide 40 mg,Furosemide 40 mg,Demo Pharma B,15 tablets,348,9.00,10.46,11.33
+Demo Salbutamol 100 mcg,Salbutamol inhaler 100 mcg,Demo Pharma C,200 doses,80,128.00,191.99,192.92
+Demo Budesonide 0.5 mg,Budesonide respules 0.5 mg,Demo Pharma A,1 respule,100,21.00,28.25,28.37
+Demo Montelukast 10/5 mg,Montelukast + levocetirizine 10/5 mg,Demo Pharma B,10 tablets,198,118.00,180.20,183.07
+Demo Cetirizine 10 mg,Cetirizine 10 mg,Demo Pharma C,10 tablets,71,16.00,23.16,23.46
+Demo Dexamethasone 4 mg/ml,Dexamethasone injection 4 mg/ml,Demo Pharma A,1 vial,25,9.80,12.48,13.11
+Demo Hydrocortisone 100 mg,Hydrocortisone injection 100 mg,Demo Pharma B,1 vial,106,44.00,58.95,63.83
+Demo Ringer 500 ml,Ringer lactate 500 ml,Demo Pharma C,1 bottle,21,58.00,78.03,79.91
+Demo Sodium 500 ml,Sodium chloride 0.9% 500 ml,Demo Pharma A,1 bottle,6,49.00,62.24,68.78
+Demo Dextrose 500 ml,Dextrose 5% 500 ml,Demo Pharma B,1 bottle,7,47.00,52.96,59.73
+Demo ORS 21 g,ORS sachet 21 g,Demo Pharma C,1 sachet,12,19.00,26.27,27.78
+Demo IV 20 G,IV cannula 20 G,Demo Pharma A,1 piece,29,38.00,45.79,51.78
+Demo Disposable 5 ml,Disposable syringe 5 ml,Demo Pharma B,1 piece,74,6.00,8.47,9.12
+Demo Povidone 5%,Povidone iodine 5%,Demo Pharma C,100 ml,335,71.00,87.45,93.76
+Demo Diclofenac 1%,Diclofenac gel 1%,Demo Pharma A,30 g,0,64.00,79.24,84.91
+Demo Meropenem 1 g,Meropenem injection 1 g,Demo Pharma B,1 vial,199,610.00,883.37,939.93
+Demo Piperacillin 4.5 g,Piperacillin + tazobactam 4.5 g,Demo Pharma C,1 vial,0,285.00,346.93,381.63

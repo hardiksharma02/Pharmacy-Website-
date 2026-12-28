@@ -1,0 +1,22 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      BASE_URL: https://${MAIN_DOMAIN:?set MAIN_DOMAIN in .env}
+      SERVER_IP: ${SERVER_IP:-}
+      SIGNUP: ${SIGNUP:-on}
+      TRUST_PROXY: "1"
+    volumes:
+      - app-data:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+volumes:
+  app-data:
+  caddy-data:

@@ -1,0 +1,36 @@
+Demo Hospital Pharmacy
+Closing stock report
+
+Item Name,Salt,Company,Packing,Closing Stock,P.Rate,S.Rate,M.R.P.
+Demo Paracetamol 500 mg,Paracetamol 500 mg,Demo Pharma A,10 tablets,30,9.50,12.45,12.88
+Demo Amoxicillin 625 mg,Amoxicillin + clavulanic acid 625 mg,Demo Pharma C,10 tablets,87,168.00,249.83,257.07
+Demo Azithromycin 500 mg,Azithromycin 500 mg,Demo Pharma A,3 tablets,138,62.00,79.35,83.50
+Demo Cefixime 200 mg,Cefixime 200 mg,Demo Pharma C,10 tablets,64,88.00,121.50,129.00
+Demo Pantoprazole 40 mg,Pantoprazole 40 mg,Demo Pharma A,15 tablets,81,112.00,148.94,151.35
+Demo Ondansetron 4 mg,Ondansetron 4 mg,Demo Pharma C,10 tablets,46,41.00,50.40,53.80
+Demo Metformin 500 mg,Metformin 500 mg,Demo Pharma B,15 tablets,49,24.00,31.87,33.48
+Demo Glimepiride 2 mg,Glimepiride 2 mg,Demo Pharma C,15 tablets,350,74.00,88.62,96.68
+Demo Insulin 100 IU/ml,Insulin glargine 100 IU/ml,Demo Pharma A,1 cartridge,12,520.00,628.91,658.43
+Demo Amlodipine 5 mg,Amlodipine 5 mg,Demo Pharma B,15 tablets,359,32.00,42.94,47.85
+Demo Telmisartan 40 mg,Telmisartan 40 mg,Demo Pharma C,15 tablets,22,86.00,108.46,119.93
+Demo Atorvastatin 10 mg,Atorvastatin 10 mg,Demo Pharma A,15 tablets,338,79.00,98.17,106.39
+Demo Aspirin 75 mg,Aspirin 75 mg,Demo Pharma B,14 tablets,123,4.40,5.86,6.48
+Demo Clopidogrel 75 mg,Clopidogrel 75 mg,Demo Pharma C,15 tablets,24,92.00,137.06,142.03
+Demo Furosemide 40 mg,Furosemide 40 mg,Demo Pharma B,15 tablets,359,9.00,10.46,11.33
+Demo Salbutamol 100 mcg,Salbutamol inhaler 100 mcg,Demo Pharma C,200 doses,98,128.00,191.99,192.92
+Demo Montelukast 10/5 mg,Montelukast + levocetirizine 10/5 mg,Demo Pharma B,10 tablets,207,118.00,180.20,183.07
+Demo Cetirizine 10 mg,Cetirizine 10 mg,Demo Pharma C,10 tablets,87,16.00,23.16,23.46
+Demo ORS 21 g,ORS sachet 21 g,Demo Pharma C,1 sachet,24,19.00,26.27,27.78
+Demo Disposable 5 ml,Disposable syringe 5 ml,Demo Pharma B,1 piece,77,6.00,8.47,9.12
+Demo Povidone 5%,Povidone iodine 5%,Demo Pharma C,100 ml,345,71.00,87.45,93.76
+Demo Diclofenac 1%,Diclofenac gel 1%,Demo Pharma A,30 g,17,64.00,79.24,84.91
+Demo Paracetamol Plus 500 mg,Paracetamol 500 mg,Demo Pharma B,15 tablets,60,14.00,19.50,22.00
+Demo Digital Thermometer,Digital thermometer,Demo Devices,1 piece,14,110.00,175.00,199.00
+Demo Cotton Roll,Cotton roll,Demo Surgicals,100 g,25,38.00,55.00,60.00
+Demo Bandage,Bandage,Demo Surgicals,1 roll,40,12.00,20.00,22.00
+Demo Vitamin C,Vitamin C 500 mg,Demo Pharma A,15 tablets,75,18.00,27.00,30.00
+Demo Calcium D3,Calcium + vitamin D3 500 mg,Demo Pharma C,15 tablets,48,62.00,92.00,105.00
+Demo Thyroxine 50 mcg,Thyroxine 50 mcg,Demo Pharma B,100 tablets,22,96.00,138.00,150.00
+Demo Calamine Lotion,Calamine lotion,Demo Pharma C,100 ml,18,58.00,84.00,95.00
+Demo Baby Diapers,Baby diapers,Demo Care,20 pieces,12,190.00,265.00,299.00
+Demo Alprazolam 0.25 mg,Alprazolam 0.25 mg,Demo Pharma A,15 tablets,9,21.00,31.00,34.00
