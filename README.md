@@ -59,6 +59,10 @@ Caddy gets the HTTPS certificates by itself, for the main domain and for every s
 
 Without Docker: set `BASE_URL`, `DB_PATH`, `SERVER_IP`, and `TRUST_PROXY=1` when exactly one HTTPS proxy is in front, then `npm start`. The app accepts connections only from the same machine unless `HOST=0.0.0.0` is set.
 
+## Public demo on Vercel
+
+Import the repository in Vercel and deploy. No settings are needed. Vercel keeps no files between runs, so there the app is always a **demo**: made-up shops, open logins, and a reset at least every hour. Real shops need the server setup above, because their stock and orders would be lost on Vercel.
+
 ## Many shops, one system
 
 - **Shared address:** every shop starts at `https://your-main-domain/p/shop-name`.

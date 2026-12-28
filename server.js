@@ -5,13 +5,14 @@ import multer from 'multer';
 import QRCode from 'qrcode';
 import { checkPassword, createUser, login, logout, setPassword, userForToken } from './lib/auth.js';
 import {
-  accountPage, billingPage, detailsPage, layout, loginPage, medicineForm, medicinesPage, operatorHome, ORDER_STATUS, orderPage, ordersPage,
+  accountPage, billingPage, demoPage, detailsPage, layout, loginPage, medicineForm, medicinesPage, operatorHome, ORDER_STATUS, orderPage, ordersPage,
   pharmacyHome, plansPage, registerPage, reviewPage, staffPage, stockPage, THEMES, uploadPage, websitePage,
 } from './lib/portal-views.js';
 import { isDate, PERIODS, today } from './lib/billing.js';
 import { CATEGORIES, guess, matches, productKey, RULES } from './lib/catalogue.js';
 import { checkDomain, cleanDomain, hostOf } from './lib/domains.js';
 import { openDb, transaction } from './lib/db.js';
+import { DEMO_LOGINS, DEMO_PASSWORD, demoToken, publicDemoDb } from './lib/demo.js';
 import { html } from './lib/html.js';
 import { poster, publicPage } from './lib/public-views.js';
 import { shopHome, shopList, shopMedicine, shopOrder, shopTrack } from './lib/shop-views.js';
@@ -20,6 +21,9 @@ import { freshness, makeStore, priceMode } from './lib/store.js';
 
 const PAGE_SIZE = 100;
 const COOKIE = 'sid';
+
+const DEMO_OFF = 'This is switched off in the public demo.';
+const DEMO_BAR = html`<p class="demo-bar">Demo with made-up shops. Anyone can change it and it resets often, so do not enter real details.</p>`;
 
 /** An error whose message is safe to show to the person. */
 class UserError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
@@ -31,14 +35,15 @@ function imageType(b) {
   throw new UserError('The photo must be a JPG or PNG file.');
 }
 
-export function createApp({ db, baseUrl, trustProxy = false, signup = true, serverIp = '', fetcher = fetch }) {
+export function createApp({ db, baseUrl, trustProxy = false, signup = true, serverIp = '', fetcher = fetch, demo = false }) {
   const app = express();
   const store = makeStore(db);
   const secure = baseUrl.startsWith('https:');
   const sharedUrl = (p) => new URL(`/p/${p.slug}`, baseUrl).href;
   const urlFor = (p) => (p.domain_ok ? `https://${p.domain}` : sharedUrl(p));
   const marker = (p) => `pharmacy:${p.slug}`;
-  const upload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
+  const upload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8', limits: { fileSize: 8 * 1024 * 1024, files: 1 },
+    fileFilter: (req, file, done) => (demo && file.fieldname !== 'file' ? done(new UserError(DEMO_OFF)) : done(null, true)) });
   const tokenOf = (req) => /(?:^|;\s*)sid=([a-f0-9]{64})/.exec(req.get('cookie') ?? '')?.[1];
   const canManage = (user, id) => user?.role === 'operator' || (!!user && user.pharmacy_id === id);
   /** A pharmacy waiting for approval can be seen only by its own staff and the operator. */
@@ -54,7 +59,7 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
     const recent = (ip) => (seen.get(ip) ?? []).filter((t) => Date.now() - t < ms);
     return { ok: (ip) => recent(ip).length < max, hit: (ip) => { if (seen.size > 10000) seen.clear(); seen.set(ip, [...recent(ip), Date.now()]); }, clear: (ip) => seen.delete(ip) };
   };
-  const send = (res, page) => res.type('html').send(page.toString());
+  const send = (res, page) => res.type('html').send(demo ? page.toString().replace(/<body[^>]*>/, (tag) => tag + DEMO_BAR) : page.toString());
 
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
@@ -63,10 +68,11 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
       'Content-Security-Policy': "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
       ...(secure && { 'Strict-Transport-Security': 'max-age=31536000' }),
+      ...(demo && { 'X-Robots-Tag': 'noindex' }),
     });
     next();
   });
-  app.use('/static', express.static(new URL('./public', import.meta.url).pathname, { maxAge: '1h' }));
+  app.use('/static', express.static(new URL('./public/static', import.meta.url).pathname, { maxAge: '1h' }));
   // The web server asks this before it gets an HTTPS certificate, so strangers cannot point domains here and use them up.
   app.get('/domain-allowed', (req, res) => {
     const domain = String(req.query.domain ?? '').toLowerCase();
@@ -217,8 +223,13 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
     res.set('Cache-Control', 'no-store');
     next();
   });
+  if (demo) {
+    // Everyone shares these logins, so nothing here may lock others out, hold real details or call other servers.
+    app.post(['/portal/account', '/portal/pharmacies', '/portal/:id/staff{/*rest}', '/portal/:id/domain{/*rest}', '/portal/:id/api-key'], () => { throw new UserError(DEMO_OFF, 403); });
+    app.get('/', (req, res) => send(res, demoPage(DEMO_LOGINS, DEMO_PASSWORD)));
+  }
   app.get('/', (req, res) => res.redirect('/portal'));
-  app.get('/login', (req, res) => send(res, loginPage('', signup)));
+  app.get('/login', (req, res) => send(res, demo ? demoPage(DEMO_LOGINS, DEMO_PASSWORD) : loginPage('', signup)));
   app.post('/login', form, (req, res) => {
     if (!logins.ok(req.ip)) { res.status(429); return send(res, loginPage('Too many attempts. Try again in 15 minutes.')); }
     const session = login(db, text(req.body?.email), typeof req.body?.password === 'string' ? req.body.password.slice(0, 200) : '');
@@ -228,10 +239,11 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
       return send(res, loginPage('Wrong email or password.'));
     }
     logins.clear(req.ip);
+    if (demo) session.token = demoToken(text(req.body.email).toLowerCase());
     res.cookie(COOKIE, session.token, { ...cookie, maxAge: session.maxAge }).redirect('/portal');
   });
   app.post('/logout', (req, res) => {
-    if (req.token) logout(db, req.token);
+    if (req.token && !demo) logout(db, req.token);
     res.clearCookie(COOKIE, cookie).redirect('/login');
   });
 
@@ -272,7 +284,9 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
     if (!lines.length || lines.length < wanted.length) throw new UserError('Some medicines in your list are no longer available to order. Please remove them or call the shop.');
     orderLimit.hit(req.ip);
     const token = randomBytes(16).toString('hex');
-    store.addOrder(p.id, { token, name, phone, address: p.delivery ? text(req.body.address) : '', note: text(req.body.note, 500), lines });
+    const customer = demo ? { name: 'Demo customer', phone: '0000000000', address: '', note: '' }
+      : { name, phone, address: p.delivery ? text(req.body.address) : '', note: text(req.body.note, 500) };
+    store.addOrder(p.id, { token, ...customer, lines });
     res.redirect(303, `${p.base}/order/${token}?${new URLSearchParams({ placed: '1', ...(req.body.lang === 'hi' && { lang: 'hi' }) })}`);
   });
 
@@ -570,7 +584,25 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
   return app;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/** Vercel keeps no files between runs, so there it can only be a demo. Each copy starts again from the sample data every hour. */
+function vercelDemo() {
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL ?? 'localhost';
+  let inner, madeAt = 0;
+  const app = express();
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    if (Date.now() - madeAt > 60 * 60 * 1000) {
+      inner = createApp({ db: publicDemoDb(), baseUrl: `https://${host}`, trustProxy: 1, signup: false, demo: true });
+      madeAt = Date.now();
+    }
+    inner(req, res, next);
+  });
+  return app;
+}
+
+export default process.env.VERCEL ? vercelDemo() : undefined;
+
+if (!process.env.VERCEL && process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 3000);
   const baseUrl = process.env.BASE_URL ?? `http://localhost:${port}`;
   const db = openDb(process.env.DB_PATH ?? 'data/pharmacy.db');
