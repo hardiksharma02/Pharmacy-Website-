@@ -84,6 +84,8 @@ Import the repository in Vercel and deploy. No settings are needed. Vercel keeps
 2. Under Storage, create a Neon database and connect it to that project. This sets `DATABASE_URL`. The app creates its tables at the first visit.
 3. Set `OPERATOR_EMAIL` and `OPERATOR_PASSWORD` (10 characters or more, marked Sensitive), then deploy again. After signing in, change the password and remove both settings. Or, while only you can open the site (Vercel's Deployment Protection is on), set `FIRST_SETUP` to `on` instead, deploy, and create the login at `/setup`. That page closes once an admin exists. Never use it on a site that strangers can open, because the first visitor gets the login.
 
+To show a made-up shop on a real site, set `SAMPLE_SHOP` to `on` and deploy again. It opens at `/p/demo-medical-store`. Set it to `off` and deploy again to delete that shop and its orders. No other shop is touched.
+
 `DATABASE_URL` also works with any other PostgreSQL server, and with `npm start`. Vercel's free plan is for non-commercial use only, so move to a paid plan before charging shops.
 
 ## Many shops, one system

@@ -12,7 +12,7 @@ import { isDate, PERIODS, today } from './lib/billing.js';
 import { CATEGORIES, guess, matches, productKey, RULES } from './lib/catalogue.js';
 import { checkDomain, cleanDomain, hostOf } from './lib/domains.js';
 import { openAmplifyDb, openDb, openServerDb } from './lib/db.js';
-import { DEMO_LOGINS, DEMO_PASSWORD, demoToken, publicDemoDb } from './lib/demo.js';
+import { DEMO_LOGINS, DEMO_PASSWORD, demoToken, publicDemoDb, sampleShop } from './lib/demo.js';
 import { html } from './lib/html.js';
 import { poster, publicPage } from './lib/public-views.js';
 import { shopHome, shopList, shopMedicine, shopOrder, shopTrack } from './lib/shop-views.js';
@@ -607,6 +607,7 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
 /** Jobs for every start of a real site. */
 async function prepare(db, env) {
   await firstOperator(db, env.OPERATOR_EMAIL, env.OPERATOR_PASSWORD).catch((e) => console.error('The first operator login was not made:', e.message));
+  if (env.SAMPLE_SHOP) await sampleShop(db, env.SAMPLE_SHOP === 'on').catch((e) => console.error('The sample shop was not changed:', e.message));
   const tidy = () => makeStore(db).clearOldOrders().catch((e) => console.error('Old orders were not cleared:', e.message));
   tidy();
   setInterval(tidy, 24 * 60 * 60 * 1000).unref();
