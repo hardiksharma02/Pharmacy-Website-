@@ -23,7 +23,7 @@ const PAGE_SIZE = 100;
 const COOKIE = 'sid';
 
 const DEMO_OFF = 'This is switched off in the public demo.';
-const DEMO_BAR = html`<p class="demo-bar">Demo with made-up shops. Anyone can change it and it resets often, so do not enter real details.</p>`;
+const DEMO_BAR = html`<aside class="demo-bar">Demo with made-up shops. Anyone can change it and it resets often, so do not enter real details.</aside>`;
 
 /** An error whose message is safe to show to the person. */
 class UserError extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
@@ -162,7 +162,7 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
     const { q, page } = query(req);
     const category = CATEGORIES.some((c) => c.id === req.query.category) ? req.query.category : '';
     const found = ctx.products.filter((m) => !category || m.category === category).filter(matches(q)).sort(byBrand);
-    return shopList({ ...ctx, q, category, page, total: found.length, pages: Math.ceil(found.length / 48), present: new Set(ctx.products.map((m) => m.category)), items: found.slice((page - 1) * 48, page * 48) });
+    return shopList({ ...ctx, q, category, page, total: found.length, pages: Math.ceil(found.length / 48), present: ctx.products.filter(matches(q)).reduce((n, m) => n.set(m.category, (n.get(m.category) ?? 0) + 1), new Map()), items: found.slice((page - 1) * 48, page * 48) });
   });
   shop('/medicine/:key', (ctx, req) => {
     const m = ctx.products.find((x) => x.key === req.params.key);

@@ -4,24 +4,52 @@ const read = () => {
   try { const v = JSON.parse(localStorage.getItem(key)); return Array.isArray(v) ? v : []; } catch { return []; }
 };
 let list = read();
+const body = document.body.dataset;
+const say = (text) => { const el = document.querySelector('[data-say]'); if (el) el.textContent = text; };
 const count = () => {
   const n = list.reduce((sum, i) => sum + i.n, 0);
   for (const b of document.querySelectorAll('[data-count]')) b.textContent = n ? String(n) : '';
+  const bar = document.querySelector('[data-listbar]');
+  if (bar) bar.hidden = !n;
+  for (const add of document.querySelectorAll('[data-add]')) showStepper(add);
 };
 const save = () => { try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* private window: keep it for this page */ } count(); };
 
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-add]');
-  if (!b) return;
-  const { add, name, pack, rx } = b.dataset;
-  const found = list.find((i) => i.key === add);
-  if (found) found.n = Math.min(99, found.n + 1);
-  else list.push({ key: add, name, pack, rx: rx === '1', n: 1 });
+/** Once a medicine is in the list, its Add button becomes minus, number, plus. */
+function showStepper(add) {
+  const n = list.find((i) => i.key === add.dataset.add)?.n ?? 0;
+  let box = add.nextElementSibling?.matches('.stepper') ? add.nextElementSibling : null;
+  add.hidden = n > 0;
+  if (!n) return box?.remove();
+  if (!box) {
+    box = document.createElement('span');
+    box.className = 'stepper';
+    const button = (text, label, by) => {
+      const b = document.createElement('button');
+      Object.assign(b, { type: 'button', textContent: text, ariaLabel: `${label}: ${add.dataset.name}` });
+      b.addEventListener('click', () => change(add, by));
+      return b;
+    };
+    box.append(button('−', body.less, -1), document.createElement('b'), button('+', body.more, 1));
+    add.after(box);
+  }
+  box.querySelector('b').textContent = n;
+}
+
+function change(add, by) {
+  const { name, pack, rx } = add.dataset;
+  const found = list.find((i) => i.key === add.dataset.add);
+  if (found) found.n = Math.min(99, found.n + by);
+  else list.push({ key: add.dataset.add, name, pack, rx: rx === '1', n: 1 });
+  list = list.filter((i) => i.n > 0);
   save();
-  const label = b.dataset.label ?? b.textContent;
-  b.dataset.label = label;
-  b.textContent = `${label} ✓ ${list.find((i) => i.key === add).n}`;
-});
+  const n = list.find((i) => i.key === add.dataset.add)?.n ?? 0;
+  say(`${name}: ${n} ${body.inlist}`);
+  // The pressed button may be gone now, so keep the keyboard where it was.
+  if (!n) add.focus();
+  else if (!found) add.nextElementSibling.lastElementChild.focus();
+}
+document.addEventListener('click', (e) => { const add = e.target.closest('[data-add]'); if (add) change(add, 1); });
 
 const box = document.querySelector('#list');
 function draw() {
@@ -40,7 +68,18 @@ function draw() {
     input.addEventListener('change', () => { i.n = Math.min(99, Math.max(1, Math.round(Number(input.value)) || 1)); save(); draw(); });
     const del = document.createElement('button');
     Object.assign(del, { type: 'button', className: 'link', textContent: remove });
-    del.addEventListener('click', () => { list = list.filter((x) => x !== i); save(); draw(); });
+    del.ariaLabel = `${remove}: ${i.name}`;
+    del.addEventListener('click', () => {
+      const before = list;
+      list = list.filter((x) => x !== i);
+      save();
+      draw();
+      const undo = document.querySelector('[data-undo]');
+      undo.hidden = false;
+      const button = undo.querySelector('button');
+      button.onclick = () => { list = before; save(); draw(); undo.hidden = true; document.querySelector('#main').focus(); };
+      button.focus();
+    });
     li.append(name, input, del);
     return li;
   }));
