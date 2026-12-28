@@ -42,5 +42,6 @@ test('a real site on Vercel keeps its data, has no open logins and makes the fir
     assert.equal((await fetch(`${later.base}/p/kept-shop`)).status, 200);
     assert.equal((await admin.query("SELECT 1 FROM users WHERE role = 'operator'")).rowCount, 1);
     assert.equal((await admin.query('SELECT 1 FROM plans')).rowCount, 3);
+    assert.equal((await admin.query("SELECT 1 FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace AND NOT relrowsecurity")).rowCount, 0, 'every table is closed to a public data API');
   } finally { later.stop(); await admin.end(); }
 });
