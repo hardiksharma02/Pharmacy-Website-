@@ -41,10 +41,11 @@ Amplify runs the app and keeps the data in its own PostgreSQL database. `amplify
        aws amplifygen3 var set BASE_URL https://the-address --env preview
        aws amplifygen3 deploy --env preview
 
-3. Create your login. This prints a statement with a scrambled password and runs it on that database:
+3. Create your login. The app makes it at the next start if there is no operator yet. Change the password under Your account after signing in, then remove both settings.
 
-       OPERATOR_PASSWORD='a long password' npm run -s create-operator -- you@example.com "Your name" --sql > /tmp/operator.sql
-       aws amplifygen3 db query --file /tmp/operator.sql --env preview
+       aws amplifygen3 var set OPERATOR_EMAIL you@example.com --env preview
+       aws amplifygen3 var set OPERATOR_PASSWORD --secret --env preview
+       aws amplifygen3 deploy --env preview
 
 - To change a table, add a new file to `migrations/` and list it in `lib/db.js`. Never edit a file that was deployed.
 - On the free Basic plan the database pauses after 7 days without use and must be started again by hand, and backups go back one day. Use a paid plan for real shops.
@@ -75,7 +76,15 @@ Without Docker: set `BASE_URL`, `DB_PATH`, `SERVER_IP`, and `TRUST_PROXY=1` when
 
 ## Public demo on Vercel
 
-Import the repository in Vercel and deploy. No settings are needed. Vercel keeps no files between runs, so there the app is always a **demo**: made-up shops, open logins, and a reset at least every hour. Real shops need Amplify or your own server, because their stock and orders would be lost on Vercel.
+Import the repository in Vercel and deploy. No settings are needed. Vercel keeps no files between runs, so there the app is always a **demo**: made-up shops, open logins, and a reset at least every hour. Real shops need one of the other setups here, because their stock and orders would be lost on Vercel.
+
+## Real site on Vercel with an online database
+
+1. Import the repository as a second Vercel project and set `REAL_SITE=1`, so it can never turn into the open demo.
+2. Under Storage, create a Neon database and connect it to that project. This sets `DATABASE_URL`. The app creates its tables at the first visit.
+3. Set `OPERATOR_EMAIL` and `OPERATOR_PASSWORD` (10 characters or more, marked Sensitive), then deploy again. After signing in, change the password and remove both settings.
+
+`DATABASE_URL` also works with any other PostgreSQL server, and with `npm start`. Vercel's free plan is for non-commercial use only, so move to a paid plan before charging shops.
 
 ## Many shops, one system
 
@@ -95,7 +104,7 @@ Import the repository in Vercel and deploy. No settings are needed. Vercel keeps
 ## Limits
 
 - CSV only, not Excel files.
-- Stock files and photos up to 5 MB.
+- Stock files and photos up to 4 MB.
 - Nothing is sent by email or SMS. Staff see new orders by opening the portal, and the operator resets forgotten passwords.
 - No online payment or prescription upload.
 - The published fields were checked against a scan of UP FSDA order 838 of 1 October 2026, hosted by a vendor (dawaiqr.com). Get an official copy from the district drug inspector.

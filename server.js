@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import express from 'express';
 import multer from 'multer';
 import QRCode from 'qrcode';
-import { checkPassword, createUser, login, logout, setPassword, userForToken } from './lib/auth.js';
+import { checkPassword, createUser, firstOperator, login, logout, setPassword, userForToken } from './lib/auth.js';
 import {
   accountPage, billingPage, demoPage, detailsPage, layout, loginPage, medicineForm, medicinesPage, operatorHome, ORDER_STATUS, orderPage, ordersPage,
   pharmacyHome, plansPage, registerPage, reviewPage, staffPage, stockPage, THEMES, uploadPage, websitePage,
@@ -11,7 +11,7 @@ import {
 import { isDate, PERIODS, today } from './lib/billing.js';
 import { CATEGORIES, guess, matches, productKey, RULES } from './lib/catalogue.js';
 import { checkDomain, cleanDomain, hostOf } from './lib/domains.js';
-import { openAmplifyDb, openDb } from './lib/db.js';
+import { openAmplifyDb, openDb, openServerDb } from './lib/db.js';
 import { DEMO_LOGINS, DEMO_PASSWORD, demoToken, publicDemoDb } from './lib/demo.js';
 import { html } from './lib/html.js';
 import { poster, publicPage } from './lib/public-views.js';
@@ -20,7 +20,7 @@ import { decode, FIELDS, rupees, toCsv } from './lib/stock.js';
 import { freshness, makeStore, priceMode } from './lib/store.js';
 
 const PAGE_SIZE = 100;
-const MAX_UPLOAD = 5 * 1024 * 1024; // Amplify refuses requests above 6 MB.
+const MAX_UPLOAD = 4 * 1024 * 1024; // Vercel refuses requests above 4.5 MB, and Amplify above 6 MB.
 const COOKIE = 'sid';
 
 const DEMO_OFF = 'This is switched off in the public demo.';
@@ -580,7 +580,7 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
     if (res.headersSent) return next(err);
     const status = err.status ?? (err instanceof multer.MulterError ? 400 : 500);
     if (status >= 500) console.error(err);
-    const message = status >= 500 ? 'Something went wrong. Please try again.' : err.code === 'LIMIT_FILE_SIZE' ? 'That file is larger than 5 MB.' : err.message;
+    const message = status >= 500 ? 'Something went wrong. Please try again.' : err.code === 'LIMIT_FILE_SIZE' ? 'That file is larger than 4 MB.' : err.message;
     res.status(status);
     if (req.path.startsWith('/api/')) return res.json({ error: message });
     send(res, layout({ title: status === 404 ? 'Page not found' : 'That did not work', user: req.user, error: status === 404 ? '' : message },
@@ -589,7 +589,38 @@ export function createApp({ db, baseUrl, trustProxy = false, signup = true, serv
   return app;
 }
 
-/** Vercel keeps no files between runs, so there it can only be a demo. Each copy starts again from the sample data every hour. */
+/** Jobs for every start of a real site. */
+async function prepare(db, env) {
+  await firstOperator(db, env.OPERATOR_EMAIL, env.OPERATOR_PASSWORD).catch((e) => console.error('The first operator login was not made:', e.message));
+  const tidy = () => makeStore(db).clearOldOrders().catch((e) => console.error('Old orders were not cleared:', e.message));
+  tidy();
+  setInterval(tidy, 24 * 60 * 60 * 1000).unref();
+  return db;
+}
+
+/** A real site on Vercel, which keeps its data in an online PostgreSQL server. */
+function vercelSite(env) {
+  let inner;
+  const make = async () => createApp({
+    db: await prepare(await openServerDb(env.DATABASE_URL), env), baseUrl: env.BASE_URL || `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`, trustProxy: 1, signup: env.SIGNUP !== 'off',
+  });
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(async (req, res, next) => {
+    if (!env.DATABASE_URL) return res.status(503).type('text').send('This website has no database yet. Connect one in Vercel, then deploy again.');
+    // A database that is still waking up must not leave this copy broken, so the next visitor tries again.
+    inner ??= make().catch((e) => { inner = undefined; throw e; });
+    let ready;
+    try { ready = await inner; } catch (e) {
+      console.error('The site could not start:', e.message);
+      return res.status(503).type('text').send('The website is starting. Please try again in a minute.');
+    }
+    ready(req, res, next);
+  });
+  return app;
+}
+
+/** Without a database of its own, a site on Vercel can only be a demo, because Vercel keeps no files between runs. Each copy starts again from the sample data every hour. */
 function vercelDemo() {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL ?? 'localhost';
   let inner, madeAt = 0;
@@ -607,18 +638,17 @@ function vercelDemo() {
   return app;
 }
 
-export default process.env.VERCEL ? vercelDemo() : undefined;
+// REAL_SITE keeps a real site from turning into an open demo if its database is ever disconnected.
+const realSite = !!(process.env.DATABASE_URL || process.env.REAL_SITE);
+export default !process.env.VERCEL ? undefined : realSite ? vercelSite(process.env) : vercelDemo();
 
-/** Starts the real app: on Amplify with its database, anywhere else with a database folder on this computer. */
+/** Starts the real app: on Amplify with its database, anywhere else with DATABASE_URL or a database folder on this computer. */
 export async function start() {
   const { env } = process;
   const onAmplify = !!env.AMPLIFY_DATABASE_HOST;
   const port = Number(env.PORT ?? 3000);
   const baseUrl = env.BASE_URL || env.AMPLIFY_APP_URL || `http://localhost:${port}`;
-  const db = onAmplify ? await openAmplifyDb() : await openDb(env.DB_PATH ?? 'data/pharmacy');
-  const tidy = () => makeStore(db).clearOldOrders().catch((e) => console.error('Old orders were not cleared:', e.message));
-  tidy();
-  setInterval(tidy, 24 * 60 * 60 * 1000).unref();
+  const db = await prepare(onAmplify ? await openAmplifyDb() : env.DATABASE_URL ? await openServerDb(env.DATABASE_URL) : await openDb(env.DB_PATH ?? 'data/pharmacy'), env);
   // Amplify puts four proxies in front of the app, so the visitor's address is the fourth from the end.
   createApp({ db, baseUrl, trustProxy: onAmplify ? 4 : env.TRUST_PROXY === '1' ? 1 : false, signup: env.SIGNUP !== 'off', serverIp: env.SERVER_IP ?? '' })
     .listen(port, env.HOST ?? '127.0.0.1', () => console.log(`Running at ${baseUrl}`));
