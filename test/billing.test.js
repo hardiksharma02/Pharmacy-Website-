@@ -24,12 +24,12 @@ const call = (path, { host = 'main.example', cookie = '', fields, origin = `http
 const at = (id, path = '') => `/portal/${id}${path}`;
 
 before(async () => {
-  db = openDb(':memory:');
+  db = await openDb();
   store = makeStore(db);
-  a = store.create({ name: 'Alpha', type: 'retail' });
-  b = store.create({ name: 'Beta', type: 'retail' });
-  createUser(db, { email: 'op@test.example', name: 'Op', password: PASSWORD, role: 'operator' });
-  createUser(db, { email: 'staff@test.example', name: 'Staff', password: PASSWORD, role: 'pharmacy', pharmacyId: a });
+  a = await store.create({ name: 'Alpha', type: 'retail' });
+  b = await store.create({ name: 'Beta', type: 'retail' });
+  await createUser(db, { email: 'op@test.example', name: 'Op', password: PASSWORD, role: 'operator' });
+  await createUser(db, { email: 'staff@test.example', name: 'Staff', password: PASSWORD, role: 'pharmacy', pharmacyId: a });
   server = await new Promise((ok) => { const s = createApp({ db, baseUrl: 'https://main.example', fetcher: (...x) => answer(...x) }).listen(0, '127.0.0.1', () => ok(s)); });
   port = server.address().port;
   operator = (await call('/login', { fields: { email: 'op@test.example', password: PASSWORD } })).cookie;
@@ -57,15 +57,15 @@ test('domains are cleaned and bad ones refused', () => {
 });
 
 test('a payment extends the plan and later price changes leave it alone', async () => {
-  const plan = store.plans().find((p) => p.name === 'Own domain');
+  const plan = (await store.plans()).find((p) => p.name === 'Own domain');
   assert.equal((await call(at(a, '/payments'), { cookie: operator, fields: { amount: '3499', paid_on: '2026-12-01' } })).status, 400);
   await call(at(a, '/billing'), { cookie: operator, fields: { plan: plan.id, paid_until: '' } });
   assert.equal((await call(at(a, '/payments'), { cookie: operator, fields: { amount: '₹3,499', paid_on: '2020-12-01', note: 'UPI' } })).status, 302);
-  assert.equal(store.byId(a).paid_until, '2021-12-01');
+  assert.equal((await store.byId(a)).paid_until, '2021-12-01');
   assert.equal((await call(at(a, '/payments'), { cookie: operator, fields: { amount: '1', paid_on: '2999-01-01' } })).status, 400);
   await call('/portal/plans', { cookie: operator, fields: { id: plan.id, name: 'Own domain', price: '4000', months: '12', active: '1' } });
-  assert.equal(store.payments(a)[0].amount, 349900);
-  assert.equal(store.byId(a).plan_price, 400000);
+  assert.equal((await store.payments(a))[0].amount, 349900);
+  assert.equal((await store.byId(a)).plan_price, 400000);
   const due = await call('/portal?show=due', { cookie: operator });
   assert.match(due.text, /Alpha/);
   assert.doesNotMatch(due.text, /Beta/);
@@ -109,15 +109,15 @@ test('a domain is switched on only after it reaches this shop, then serves only 
   assert.equal((await own('/')).status, 404);
   await call(at(a, '/approve'), { cookie: operator, fields: {} });
   await save(a, 'new.example');
-  assert.equal(store.byId(a).domain_ok, 0);
+  assert.equal((await store.byId(a)).domain_ok, 0);
   assert.equal((await call('/p/alpha')).status, 200);
 });
 
 test('an order on an own domain keeps its address', async () => {
-  db.prepare("UPDATE pharmacies SET domain = 'alpha.example', domain_ok = 1, orders_on = 1 WHERE id = ?").run(a);
-  const u = db.prepare("INSERT INTO updates (pharmacy_id,status,source,filename,raw,sha256,created_at,created_by,published_at,item_count) VALUES (?,'published','upload','f','','',1,'x',1,1)").run(a).lastInsertRowid;
-  db.prepare("INSERT INTO items (update_id,brand,generic,manufacturer,pack,qty,mrp) VALUES (?,'ORS','ORS sachet','','',5,100)").run(u);
-  const res = await call('/order', { host: 'alpha.example', fields: { name: 'A', phone: '9123456780', lines: JSON.stringify([{ key: store.products(a)[0].key, n: 1 }]) } });
+  await db.run("UPDATE pharmacies SET domain = 'alpha.example', domain_ok = 1, orders_on = 1 WHERE id = ?", a);
+  const u = (await db.one("INSERT INTO updates (pharmacy_id,status,source,filename,raw,sha256,created_at,created_by,published_at,item_count) VALUES (?,'published','upload','f','','',1,'x',1,1) RETURNING id", a)).id;
+  await db.run("INSERT INTO items (update_id,brand,generic,manufacturer,pack,qty,mrp) VALUES (?,'ORS','ORS sachet','','',5,100)", u);
+  const res = await call('/order', { host: 'alpha.example', fields: { name: 'A', phone: '9123456780', lines: JSON.stringify([{ key: (await store.products(a))[0].key, n: 1 }]) } });
   assert.equal(res.status, 303);
   assert.match(res.to, /^\/order\/[a-f0-9]{32}\?placed=1$/);
   assert.equal((await call(res.to, { host: 'alpha.example' })).status, 200);

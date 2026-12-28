@@ -28,12 +28,12 @@ const details = (over = {}) => {
 };
 
 before(async () => {
-  db = openDb(':memory:');
-  createUser(db, { email: 'op@test.example', name: 'Op', password: PASSWORD, role: 'operator' });
+  db = await openDb();
+  await createUser(db, { email: 'op@test.example', name: 'Op', password: PASSWORD, role: 'operator' });
   const store = makeStore(db);
-  a = store.create({ name: 'Alpha', type: 'hospital' });
-  b = store.create({ name: 'Alpha', type: 'retail' });
-  createUser(db, { email: 'staff@test.example', name: 'Staff', password: PASSWORD, role: 'pharmacy', pharmacyId: a });
+  a = await store.create({ name: 'Alpha', type: 'hospital' });
+  b = await store.create({ name: 'Alpha', type: 'retail' });
+  await createUser(db, { email: 'staff@test.example', name: 'Staff', password: PASSWORD, role: 'pharmacy', pharmacyId: a });
   server = await new Promise((ok) => { const s = createApp({ db, baseUrl: 'https://pharmacy.example' }).listen(0, () => ok(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   operator = await signIn('op@test.example');
@@ -81,13 +81,13 @@ test('a medical store does not leak purchase prices unless it chooses to', async
     return (await (await call('/api/v1/pharmacies/alpha-2/stock')).json()).items[0];
   };
   assert.equal('ptr' in (await go()), false);
-  assert.equal(db.prepare(`SELECT COUNT(ptr) AS n FROM items i JOIN updates u ON u.id = i.update_id WHERE u.pharmacy_id = ?`).get(b).n, 0);
+  assert.equal((await db.one(`SELECT COUNT(ptr) AS n FROM items i JOIN updates u ON u.id = i.update_id WHERE u.pharmacy_id = ?`, b)).n, 0);
   await call(`/portal/${b}/details`, { method: 'POST', body: details({ type: 'retail', show_prices: '1' }), cookie: operator });
   assert.ok((await go()).ptr);
 });
 
 test('pharmacy staff cannot reach another pharmacy or operator actions', async () => {
-  const other = db.prepare('SELECT id FROM updates WHERE pharmacy_id = ?').get(b).id;
+  const other = (await db.one('SELECT id FROM updates WHERE pharmacy_id = ?', b)).id;
   for (const path of [`/portal/${b}`, `/portal/${b}/details`, `/portal/${a}/updates/${other}/list.csv`]) {
     assert.equal((await call(path, { cookie: staff })).status, 404, path);
   }
@@ -99,7 +99,7 @@ test('pharmacy staff cannot reach another pharmacy or operator actions', async (
 
 test('a shop website shows selling prices but never purchase prices, and guards restricted medicines', async () => {
   const store = makeStore(db);
-  const id = store.create({ name: 'Corner Store', type: 'retail' });
+  const id = await store.create({ name: 'Corner Store', type: 'retail' });
   await call(`/portal/${id}/details`, { method: 'POST', body: details({ type: 'retail', name: 'Corner Store' }), cookie: operator });
   const site = (over) => {
     const body = new FormData();
@@ -110,7 +110,7 @@ test('a shop website shows selling prices but never purchase prices, and guards 
   assert.equal((await site({})).status, 302);
   const draft = (await uploadFile(id, sample('shop-stock.csv'), operator)).headers.get('location');
   await post(`${draft}/publish`, { approved_by: 'P', confirm: '1' }, operator);
-  assert.equal(db.prepare('SELECT COUNT(ptr) AS n FROM items i JOIN updates u ON u.id = i.update_id WHERE u.pharmacy_id = ?').get(id).n, 0);
+  assert.equal((await db.one('SELECT COUNT(ptr) AS n FROM items i JOIN updates u ON u.id = i.update_id WHERE u.pharmacy_id = ?', id)).n, 0);
 
   const page = async (path) => (await call(`/p/corner-store${path}`)).text();
   assert.doesNotMatch(await page('/medicines'), /data-add/);
@@ -123,7 +123,7 @@ test('a shop website shows selling prices but never purchase prices, and guards 
   for (const q of ['alprazolam', 'cefixime']) assert.doesNotMatch(await page(`/medicines?q=${q}`), /data-add/);
   assert.match(await page('/stock'), /Drug licence no/);
 
-  const key = store.products(id).find((m) => /Metformin/.test(m.brand)).key;
+  const key = (await store.products(id)).find((m) => /Metformin/.test(m.brand)).key;
   await post(`/portal/${id}/rules`, { key_0: key, category_0: 'diabetes', rule_0: 'counter' }, operator);
   assert.doesNotMatch(await page('/medicines?q=metformin'), /data-add/);
   assert.match(await page(`/medicine/${key}`), /cannot be ordered online/);
@@ -132,16 +132,16 @@ test('a shop website shows selling prices but never purchase prices, and guards 
 
 test('a customer order uses the shop list, reaches only that shop, and needs a prescription check', async () => {
   const store = makeStore(db);
-  const p = store.bySlug('corner-store');
-  const find = (re) => store.products(p.id).find((m) => re.test(m.brand)).key;
+  const p = await store.bySlug('corner-store');
+  const find = async (re) => (await store.products(p.id)).find((m) => re.test(m.brand)).key;
   const order = (lines, over = {}) => post('/p/corner-store/order', { name: '<i>Asha</i>', phone: '+91 91234 56780', lines: JSON.stringify(lines), ...over });
-  await post(`/portal/${p.id}/rules`, { key_0: find(/Metformin/), category_0: 'diabetes', rule_0: 'rx' }, operator);
-  const good = [{ key: find(/Metformin/), n: 2, price: 1, name: 'fake' }, { key: find(/ORS/), n: 1 }];
+  await post(`/portal/${p.id}/rules`, { key_0: await find(/Metformin/), category_0: 'diabetes', rule_0: 'rx' }, operator);
+  const good = [{ key: await find(/Metformin/), n: 2, price: 1, name: 'fake' }, { key: await find(/ORS/), n: 1 }];
   assert.equal((await order(good, { phone: '12' })).status, 400);
-  assert.equal((await order([{ key: find(/Alprazolam/), n: 1 }])).status, 400);
+  assert.equal((await order([{ key: await find(/Alprazolam/), n: 1 }])).status, 400);
   assert.equal((await order([null, { key: 'x', n: 1 }])).status, 400);
   assert.equal((await order(good, {}, '')).status, 303);
-  const o = store.orders(p.id, true)[0];
+  const o = (await store.orders(p.id, true))[0];
   assert.equal(o.phone, '9123456780');
   assert.match(JSON.parse(o.lines)[0].name, /Metformin/);
   assert.ok(JSON.parse(o.lines)[0].price > 1);
@@ -159,15 +159,15 @@ test('a customer order uses the shop list, reaches only that shop, and needs a p
   assert.equal((await post(path, { status: 'confirmed', rx: '1', reply: 'Ready at 5 pm' }, operator)).status, 302);
   assert.match(await (await call(track)).text(), /Ready at 5 pm/);
 
-  db.prepare('UPDATE orders SET updated_at = 0 WHERE id = ?').run(o.id);
-  assert.equal(store.clearOldOrders(), 1);
+  await db.run('UPDATE orders SET updated_at = 0 WHERE id = ?', o.id);
+  assert.equal((await store.clearOldOrders()), 1);
 });
 
 test('single changes collect until published, and go through the same checks', async () => {
   const store = makeStore(db);
-  const p = store.bySlug('corner-store');
-  const before = store.latest(p.id);
-  const rows = store.workingRows(p.id);
+  const p = await store.bySlug('corner-store');
+  const before = await store.latest(p.id);
+  const rows = await store.workingRows(p.id);
   const row = rows.findIndex((r) => /ORS/.test(r.brand));
   const base = `/portal/${p.id}/medicines`;
   const same = { ...Object.fromEntries(['brand', 'generic', 'manufacturer', 'pack', 'mrp'].map((k) => [k, rows[row][k]])), was: rows[row].brand, category: 'digestion', rule: 'open' };
@@ -175,26 +175,26 @@ test('single changes collect until published, and go through the same checks', a
   assert.equal((await post(`${base}/${row}`, { ...same, was: 'Other', qty: '5', ptc: '20' }, operator)).status, 400);
   assert.equal((await post(`${base}/${row}`, { ...same, qty: '5', ptc: '20' }, operator)).status, 302);
   assert.equal((await post(`${base}/new`, { brand: '=New, "one"', pack: '1', qty: '3', ptc: '', mrp: '', generic: '', manufacturer: '', category: 'other', rule: 'ask' }, operator)).status, 302);
-  assert.equal(store.latest(p.id).id, before.id);
-  const edit = store.openEdit(p.id);
+  assert.equal((await store.latest(p.id)).id, before.id);
+  const edit = await store.openEdit(p.id);
   assert.equal((await post(`/portal/${p.id}/updates/${edit.id}/publish`, { approved_by: 'P', confirm: '1' }, operator)).status, 302);
-  const now = store.products(p.id);
+  const now = await store.products(p.id);
   assert.equal(now.find((m) => /ORS/.test(m.brand)).price, 2000);
   assert.ok(now.some((m) => m.brand === '=New, "one"'));
   assert.equal(now.length, rows.length + 1);
-  assert.equal(store.items(before.id).length, before.item_count);
-  assert.equal(store.openEdit(p.id), undefined);
+  assert.equal((await store.items(before.id)).length, before.item_count);
+  assert.equal((await store.openEdit(p.id)), undefined);
 });
 
 test('a pharmacy can register, but is public only after approval', async () => {
   const fields = { pharmacy: 'Fresh Chemist', name: 'Ravi', email: 'ravi@test.example', type: 'retail', password: PASSWORD };
   assert.equal((await post('/register', { ...fields, password: 'short' })).status, 400);
-  assert.equal(makeStore(db).bySlug('fresh-chemist'), undefined);
+  assert.equal((await makeStore(db).bySlug('fresh-chemist')), undefined);
   const res = await post('/register', fields);
   assert.equal(res.status, 302);
   assert.equal((await post('/register', fields)).status, 400);
   const own = res.headers.get('set-cookie').split(';')[0];
-  const { id } = makeStore(db).bySlug('fresh-chemist');
+  const { id } = await makeStore(db).bySlug('fresh-chemist');
   for (const path of ['', '/stock', '/medicines', '/poster']) assert.equal((await call(`/p/fresh-chemist${path}`)).status, 404, path);
   assert.equal((await call('/api/v1/pharmacies/fresh-chemist')).status, 404);
   assert.equal((await call('/p/fresh-chemist', { cookie: own })).status, 200);
@@ -212,10 +212,10 @@ test('a login can be removed or change its password, which ends other sessions',
   assert.equal((await post('/portal/account', { current: 'wrong', password: 'another-pass-1' }, two)).status, 400);
   assert.equal((await post('/portal/account', { current: PASSWORD, password: 'another-pass-1' }, two)).status, 200);
   assert.equal((await call(`/portal/${a}`, { cookie: other })).headers.get('location'), '/login');
-  const member = makeStore(db).staff(a).find((s) => s.email === 'two@test.example');
+  const member = (await makeStore(db).staff(a)).find((s) => s.email === 'two@test.example');
   assert.equal((await post(`/portal/${b}/staff/${member.id}/remove`, {}, operator)).status, 404);
   assert.equal((await post(`/portal/${a}/staff/${member.id}/remove`, {}, staff)).status, 302);
-  assert.equal(makeStore(db).staff(a).length, 1);
+  assert.equal((await makeStore(db).staff(a)).length, 1);
 });
 
 test('forms from other sites are refused', async () => {
@@ -241,7 +241,7 @@ test('text from pharmacies and files is escaped', async () => {
 });
 
 test('a list older than seven days is marked late', async () => {
-  db.prepare(`UPDATE updates SET published_at = ? WHERE status = 'published' AND pharmacy_id = ?`).run(Date.now() - WEEK_MS - 1000, a);
+  await db.run(`UPDATE updates SET published_at = ? WHERE status = 'published' AND pharmacy_id = ?`, Date.now() - WEEK_MS - 1000, a);
   assert.match(await (await call('/p/alpha/stock')).text(), /more than 7 days old/);
   assert.match(await (await call('/p/alpha/stock?lang=hi')).text(), /7 दिन से अधिक/);
   assert.match(await (await call('/portal', { cookie: operator })).text(), /Update late/);

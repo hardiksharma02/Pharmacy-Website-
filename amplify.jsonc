@@ -1,0 +1,13 @@
+{
+  "name": "pharmacy-website",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build:amplify",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    // Only the database is used. The app has its own logins, so Amplify's sign-in stays off.
+    "auth": { "appName": "Pharmacy websites", "emailAndPassword": { "enabled": false } }
+  },
+  "env": { "production": {}, "preview": {} }
+}

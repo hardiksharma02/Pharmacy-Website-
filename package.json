@@ -10,12 +10,19 @@
     "start": "node server.js",
     "demo": "node scripts/seed-demo.js && node server.js",
     "create-operator": "node scripts/create-operator.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build:amplify": "adapter-nodejs build --entrypoint amplify-server.js"
   },
   "dependencies": {
+    "@aws-amplifygen3/db-js": "^1.0.0",
+    "@electric-sql/pglite": "^0.6.4",
     "csv-parse": "^7.0.3",
     "express": "^5.3.0",
     "multer": "^2.5.0",
+    "pg": "^8.23.1",
     "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@aws-amplifygen3/adapter-nodejs": "^1.0.1"
   }
 }
